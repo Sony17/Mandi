@@ -1,0 +1,8 @@
+node_modules/
+.next/
+.env
+.env.local
+.env*.local
+harness/state/*
+!harness/state/.gitkeep
+.DS_Store

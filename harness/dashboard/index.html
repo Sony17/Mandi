@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mandi · Agent Harness</title>
+<style>
+  :root {
+    --bg: #f6f4ee; --card: #fffdf8; --ink: #1d2318; --muted: #6b705f; --line: #e3dfd2;
+    --green: #2f7d32; --green-bg: #e3f1df; --amber: #b26a00; --amber-bg: #fbeed3;
+    --red: #b3261e; --red-bg: #f9e0dd; --blue: #1f5f8b; --blue-bg: #dde9f2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 16px; padding: 18px 28px; border-bottom: 1px solid var(--line); background: var(--card); flex-wrap: wrap; }
+  h1 { font-size: 18px; margin: 0; letter-spacing: -.01em; }
+  h1 small { color: var(--muted); font-weight: 400; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  .live { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--green); animation: pulse 1.4s infinite; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(47,125,50,.5); } 50% { box-shadow: 0 0 0 6px rgba(47,125,50,0); } }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+  button.stop { color: var(--red); border-color: var(--red-bg); }
+  main { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; padding: 20px 28px 40px; max-width: 1400px; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .span2 { grid-column: 1 / -1; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .kpi b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .kpi span { color: var(--muted); font-size: 12px; }
+  .road { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  @media (max-width: 960px) { .road { grid-template-columns: repeat(2, 1fr); } }
+  .ms { border: 1px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer; background: #fff; position: relative; }
+  .ms.sel { outline: 2px solid var(--ink); }
+  .ms .id { font-weight: 700; font-size: 12px; color: var(--muted); }
+  .ms .t { font-weight: 600; margin: 2px 0 6px; min-height: 40px; }
+  .ms .dw { color: var(--muted); font-size: 12px; min-height: 34px; }
+  .chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; margin-top: 8px; }
+  .c-done, .c-market_ready { background: var(--green-bg); color: var(--green); }
+  .c-running { background: var(--blue-bg); color: var(--blue); }
+  .c-not_ready, .c-budget, .c-stopped { background: var(--amber-bg); color: var(--amber); }
+  .c-todo { background: #eee; color: var(--muted); }
+  .c-fail { background: var(--red-bg); color: var(--red); }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { text-align: left; padding: 7px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .bar { height: 8px; background: #eee; border-radius: 4px; width: 120px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 4px; }
+  .num { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .muted { color: var(--muted); }
+  .feed { height: 360px; overflow: auto; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .feed div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .feed .verdict { font-weight: 700; }
+  .feed .gate.fail, .feed .FAIL { color: var(--red); }
+  ul.tight { margin: 0; padding-left: 18px; }
+  .phase { font-weight: 700; text-transform: capitalize; }
+  .empty { color: var(--muted); padding: 24px 0; text-align: center; }
+  svg text { font: 11px system-ui; fill: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🌾 Mandi <small>· agent harness — builder ⇄ judge until market ready</small></h1>
+  <div class="live">
+    <span class="dot" id="dot"></span>
+    <span id="now" class="muted">loading…</span>
+    <button class="stop" id="stop" title="Writes harness/state/STOP; the loop halts after the current step">Stop loop</button>
+  </div>
+</header>
+
+<main>
+  <section class="card span2">
+    <div class="kpis">
+      <div class="kpi"><b id="k-done">–</b><span>milestones market-ready</span></div>
+      <div class="kpi"><b id="k-score">–</b><span>latest judge score (pass ≥ <span id="k-pass">8</span>)</span></div>
+      <div class="kpi"><b id="k-iters">–</b><span>loop iterations (all milestones)</span></div>
+      <div class="kpi"><b id="k-usd">–</b><span>agent spend (USD)</span></div>
+    </div>
+  </section>
+
+  <section class="card span2">
+    <h2>Roadmap</h2>
+    <div class="road" id="road"></div>
+  </section>
+
+  <section class="card">
+    <h2 id="sel-title">Judge score by iteration</h2>
+    <div id="chart"></div>
+    <h2 style="margin-top:18px">Market-ready rubric (latest iteration)</h2>
+    <div id="rubric"></div>
+  </section>
+
+  <section class="card">
+    <h2>Gates &amp; blockers (latest iteration)</h2>
+    <div id="gates"></div>
+    <div id="blockers" style="margin-top:14px"></div>
+  </section>
+
+  <section class="card span2">
+    <h2>Live agent feed</h2>
+    <div class="feed" id="feed"></div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let selected = null, roadmap = null;
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const color = (s, pass) => s >= pass ? 'var(--green)' : s >= 6 ? 'var(--amber)' : 'var(--red)';
+const label = { done: 'done', market_ready: 'market ready', running: 'running', not_ready: 'not ready', budget: 'budget hit', stopped: 'stopped', todo: 'to do' };
+
+async function get(path, json = true) {
+  try { const r = await fetch(path + '?t=' + Date.now()); if (!r.ok) return null; return json ? r.json() : r.text(); } catch { return null; }
+}
+
+async function tick() {
+  roadmap = roadmap || await get('/roadmap.json');
+  const st = (await get('/state/status.json')) || { milestones: {}, totals: {} };
+  const ev = ((await get('/state/events.jsonl', false)) || '').trim().split('\n').filter(Boolean).slice(-300).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+  if (!roadmap) return;
+  const pass = roadmap.marketReady.passScore;
+  $('k-pass').textContent = pass;
+
+  const statusOf = (m) => st.milestones[m.id]?.status || m.status;
+  const running = st.current && st.current.phase !== 'idle' && st.milestones[st.current.milestone]?.status === 'running';
+  $('dot').className = 'dot' + (running ? ' on' : '');
+  $('now').innerHTML = running
+    ? `${esc(st.current.milestone)} · iteration ${st.current.iter} · <span class="phase">${esc(st.current.phase)}</span> · ${ago(st.current.since)}`
+    : `Idle · updated ${st.updatedAt ? ago(st.updatedAt) : 'never'}`;
+  if (!selected) selected = running ? st.current.milestone : (roadmap.milestones.find((m) => statusOf(m) !== 'done' && statusOf(m) !== 'market_ready') || roadmap.milestones[0]).id;
+
+  // KPIs
+  const all = Object.values(st.milestones);
+  $('k-done').textContent = `${roadmap.milestones.filter((m) => ['done', 'market_ready'].includes(statusOf(m))).length} / ${roadmap.milestones.length}`;
+  $('k-iters').textContent = all.reduce((a, m) => a + (m.iterations?.length || 0), 0);
+  $('k-usd').textContent = '$' + (all.reduce((a, m) => a + (m.spentUsd || 0), 0)).toFixed(2);
+  const lastIter = all.flatMap((m) => m.iterations || []).filter((i) => i.judge).sort((a, b) => (a.endedAt > b.endedAt ? 1 : -1)).pop();
+  $('k-score').textContent = lastIter ? lastIter.judge.weighted.toFixed(1) : '–';
+  $('k-score').style.color = lastIter ? color(lastIter.judge.weighted, pass) : '';
+
+  // Roadmap
+  $('road').innerHTML = roadmap.milestones.map((m) => {
+    const s = statusOf(m), its = st.milestones[m.id]?.iterations || [];
+    return `<div class="ms ${m.id === selected ? 'sel' : ''}" data-id="${m.id}">
+      <div class="id">${m.id}</div><div class="t">${esc(m.title)}</div>
+      <div class="dw">${esc(m.doneWhen)}</div>
+      <span class="chip c-${s}">${label[s] || s}</span>
+      ${its.length ? `<span class="muted" style="font-size:11px;margin-left:6px">${its.length} iter${st.milestones[m.id]?.dryRun ? ' · dry run' : ''}</span>` : ''}
+    </div>`;
+  }).join('');
+  document.querySelectorAll('.ms').forEach((el) => el.onclick = () => { selected = el.dataset.id; tick(); });
+
+  // Selected milestone
+  const ms = roadmap.milestones.find((m) => m.id === selected);
+  const its = (st.milestones[selected]?.iterations || []).filter((i) => i.judge);
+  $('sel-title').textContent = `${selected} · judge score by iteration`;
+  $('chart').innerHTML = its.length ? chart(its, pass) : `<div class="empty">No judged iterations yet.<br>Run <code>node harness/loop.mjs --milestone ${selected}</code></div>`;
+  const last = its[its.length - 1];
+  $('rubric').innerHTML = last ? `<table><tr><th>Criterion</th><th>Wt</th><th>Score</th><th></th><th>Judge says</th></tr>` +
+    roadmap.marketReady.rubric.map((r) => {
+      const s = last.judge.scores?.[r.id]?.score ?? 0;
+      return `<tr><td>${esc(r.name)}</td><td class="muted">${r.weight}</td><td class="num">${s}</td>
+        <td><div class="bar"><i style="width:${s * 10}%;background:${color(s, pass)}"></i></div></td>
+        <td class="muted">${esc(last.judge.scores?.[r.id]?.reason)}</td></tr>`;
+    }).join('') + '</table>' : `<div class="empty">Waiting for the judge.</div>`;
+
+  const lastAny = (st.milestones[selected]?.iterations || []).slice(-1)[0];
+  $('gates').innerHTML = lastAny?.gates?.length ? `<table><tr><th>Gate</th><th>Command</th><th>Result</th><th>Time</th></tr>` +
+    lastAny.gates.map((g) => `<tr><td>${esc(g.name)}</td><td class="muted"><code>${esc(g.cmd)}</code></td>
+      <td><span class="chip c-${g.pass ? 'done' : 'fail'}" style="margin:0">${g.pass ? 'pass' : 'fail'}</span></td><td class="muted">${g.secs}s</td></tr>`).join('') + '</table>'
+    : `<div class="muted">Gates for ${selected}: ${(ms.checks || []).map((c) => `<code>${esc(c.cmd)}</code>`).join(' · ') || 'none'}</div>`;
+  const j = last?.judge;
+  $('blockers').innerHTML = j ? `
+    <div><b>Verdict:</b> <span class="chip c-${j.ready ? 'market_ready' : 'not_ready'}" style="margin:0">${j.ready ? 'market ready' : 'not ready'}</span>
+    <span class="muted">score ${j.weighted} · lowest ${j.lowest} · gates ${j.gatesOk ? 'ok' : 'failing'}</span></div>
+    ${j.blockers?.length ? `<p style="margin:12px 0 4px"><b>Blockers</b></p><ul class="tight">${j.blockers.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}
+    ${j.next_actions?.length ? `<p style="margin:12px 0 4px"><b>Next actions for builder</b></p><ul class="tight">${j.next_actions.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}
+    ${last.builder?.summary ? `<p style="margin:12px 0 4px"><b>Builder said</b></p><div class="muted">${esc(last.builder.summary).slice(0, 600)}</div>` : ''}` :
+    `<p style="margin:0 0 4px"><b>Tasks</b></p><ul class="tight">${ms.tasks.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
+
+  // Feed
+  const feed = $('feed'), stick = feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 20;
+  feed.innerHTML = ev.length ? ev.map((e) => `<div class="${e.type} ${(e.msg || '').startsWith('FAIL') ? 'FAIL' : ''}">
+      <span class="muted">${e.at.slice(11, 19)}</span> ${e.milestone}#${e.iter} <b>${e.agent || e.type}</b> ${esc(e.msg)}</div>`).join('')
+    : `<div class="empty">No events yet.</div>`;
+  if (stick) feed.scrollTop = feed.scrollHeight;
+}
+
+function chart(its, pass) {
+  const W = 520, Hh = 170, P = 28, n = Math.max(its.length, 2);
+  const x = (i) => P + (i * (W - P * 2)) / (n - 1), y = (v) => Hh - P - (v / 10) * (Hh - P * 1.6);
+  const pts = its.map((it, i) => [x(i), y(it.judge.weighted), it]);
+  return `<svg viewBox="0 0 ${W} ${Hh}" width="100%" role="img" aria-label="Judge score per iteration">
+    ${[0, 5, 10].map((v) => `<line x1="${P}" x2="${W - P}" y1="${y(v)}" y2="${y(v)}" stroke="#e3dfd2"/><text x="4" y="${y(v) + 4}">${v}</text>`).join('')}
+    <line x1="${P}" x2="${W - P}" y1="${y(pass)}" y2="${y(pass)}" stroke="var(--green)" stroke-dasharray="4 4"/>
+    <text x="${P + 4}" y="${y(pass) - 6}" style="fill:var(--green)">market ready</text>
+    <polyline fill="none" stroke="var(--ink)" stroke-width="2" points="${pts.map((p) => p[0] + ',' + p[1]).join(' ')}"/>
+    ${pts.map(([px, py, it]) => `<circle cx="${px}" cy="${py}" r="5" fill="${color(it.judge.weighted, pass)}"><title>Iteration ${it.iter}: ${it.judge.weighted}</title></circle>
+      <text x="${px - 4}" y="${Hh - 6}">#${it.iter}</text>`).join('')}
+  </svg>`;
+}
+
+function ago(t) { const s = Math.round((Date.now() - new Date(t)) / 1000); return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s / 60)}m ago` : `${Math.round(s / 3600)}h ago`; }
+
+$('stop').onclick = async () => { if (confirm('Stop the agent loop after the current step?')) { await fetch('/stop', { method: 'POST' }); } };
+tick(); setInterval(tick, 2000);
+</script>
+</body>
+</html>

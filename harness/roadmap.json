@@ -1,0 +1,98 @@
+{
+  "project": "Mandi – Rural to Global",
+  "harness": {
+    "maxIterations": 5,
+    "maxUsdPerMilestone": 15,
+    "builderModel": "",
+    "judgeModel": "",
+    "builderAllowedTools": "Read Edit Write Glob Grep Bash(npm:*) Bash(npx:*) Bash(node:*) Bash(git status:*) Bash(git diff:*) Bash(git add:*) Bash(git commit:*) Bash(ls:*) Bash(mkdir:*)",
+    "judgeAllowedTools": "Read Glob Grep Bash(git diff:*) Bash(git log:*) Bash(ls:*)"
+  },
+  "marketReady": {
+    "passScore": 8.0,
+    "minPerCriterion": 6,
+    "rubric": [
+      { "id": "done_when",   "name": "Meets 'done when'",          "weight": 3, "question": "Does the build actually satisfy this milestone's 'done when' line, end to end, not just stubs?" },
+      { "id": "farmer_ux",   "name": "Farmer UX (Hindi, mobile)",   "weight": 2, "question": "Hindi-first copy, big tap targets (>=48px), works on a cheap Android screen (360px), simple flows a first-time smartphone user can finish?" },
+      { "id": "buyer_trust", "name": "Buyer trust",                 "weight": 1, "question": "Clear prices per kg, 'Know your farmer' info, honest states (out of stock, pending), no dark patterns?" },
+      { "id": "reliability", "name": "Reliability & tests",         "weight": 2, "question": "Build passes, meaningful tests for the new code, errors and empty/loading states handled, offline-tolerant where relevant?" },
+      { "id": "security",    "name": "Security & privacy",          "weight": 2, "question": "Auth on every write, only Aadhaar last 4 stored, no secrets in git, payments in test mode, input validated?" },
+      { "id": "ops",         "name": "Ops readiness",               "weight": 1, "question": "Can admin/agents actually run this day to day: seed data, env example, README steps, migrations?" },
+      { "id": "performance", "name": "Performance",                 "weight": 1, "question": "Light pages, images optimised, no heavy client bundles; on track for Lighthouse mobile 80+?" }
+    ]
+  },
+  "milestones": [
+    {
+      "id": "M0", "title": "Audit old code + harness",
+      "doneWhen": "docs/STATUS.md committed with keep/rewrite verdict",
+      "branch": "claude/m0-audit-harness",
+      "tasks": ["Find old Mandi repo", "Audit master branch", "Write docs/STATUS.md", "Set up builder/judge harness + dashboard"],
+      "checks": [{ "name": "STATUS.md exists", "cmd": "test -s docs/STATUS.md" }],
+      "status": "done"
+    },
+    {
+      "id": "M1", "title": "Farmer onboarding + listings",
+      "doneWhen": "A test farmer lists 3 crops from a phone",
+      "branch": "claude/m1-farmer-listings",
+      "tasks": ["Scaffold Next.js + TS + Tailwind PWA", "Prisma schema (farmer, listing)", "Phone OTP login (test mode)", "Hindi/English i18n, Hindi default", "KYC form (Aadhaar last 4, UPI)", "Listing form with photos", "Playwright mobile test: 3 crops listed"],
+      "checks": [
+        { "name": "install", "cmd": "npm ci" },
+        { "name": "typecheck", "cmd": "npx tsc --noEmit" },
+        { "name": "build", "cmd": "npm run build" },
+        { "name": "test", "cmd": "npm test --if-present" }
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "M2", "title": "Buyer store + Razorpay test checkout",
+      "doneWhen": "Test order placed end to end",
+      "branch": "claude/m2-store-checkout",
+      "tasks": ["Browse by category", "Cart + delivery slot", "Razorpay test-mode order + webhook verify", "Order confirmation page", "E2E test: place order"],
+      "checks": [
+        { "name": "install", "cmd": "npm ci" },
+        { "name": "typecheck", "cmd": "npx tsc --noEmit" },
+        { "name": "build", "cmd": "npm run build" },
+        { "name": "test", "cmd": "npm test --if-present" }
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "M3", "title": "Order flow + quality check + trace view",
+      "doneWhen": "Order moves through all statuses",
+      "branch": "claude/m3-order-flow",
+      "tasks": ["Order state machine", "Farmer confirm screen", "Collection agent: receive + grade + photo", "Dispatch/delivered", "Trace view: Know your farmer", "E2E test: all statuses"],
+      "checks": [
+        { "name": "install", "cmd": "npm ci" },
+        { "name": "typecheck", "cmd": "npx tsc --noEmit" },
+        { "name": "build", "cmd": "npm run build" },
+        { "name": "test", "cmd": "npm test --if-present" }
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "M4", "title": "Payouts + admin dashboard",
+      "doneWhen": "Admin sees payouts due and marks one paid",
+      "branch": "claude/m4-payouts-admin",
+      "tasks": ["Farmer earnings view", "Payouts due calc", "Admin: approve listings, orders by status", "Mark payout paid with UTR", "E2E test: mark one paid"],
+      "checks": [
+        { "name": "install", "cmd": "npm ci" },
+        { "name": "typecheck", "cmd": "npx tsc --noEmit" },
+        { "name": "build", "cmd": "npm run build" },
+        { "name": "test", "cmd": "npm test --if-present" }
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "M5", "title": "Polish + Jalalpur demo",
+      "doneWhen": "Demo-ready: Lighthouse mobile 80+, Jalalpur demo data",
+      "branch": "claude/m5-polish-demo",
+      "tasks": ["Jalalpur seed data", "PWA manifest + offline page", "Lighthouse mobile 80+", "Accessibility pass", "Demo script"],
+      "checks": [
+        { "name": "install", "cmd": "npm ci" },
+        { "name": "build", "cmd": "npm run build" },
+        { "name": "test", "cmd": "npm test --if-present" }
+      ],
+      "status": "todo"
+    }
+  ]
+}
